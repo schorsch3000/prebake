@@ -142,8 +142,17 @@ by an older version are assumed fine and are not rebuilt because of this. The ch
 ### The container name: `PREBAKE_CONTAINER`
 
 Every build also gets the name of the container as `PREBAKE_CONTAINER` (`dev` for `containers/dev/`), so a shared
-Dockerfile can tell which container it builds. Declare it with `ARG PREBAKE_CONTAINER`. It is set by prebake and
-overrides a flavor arg of the same name.
+Dockerfile can tell which container it builds. It is set by prebake and overrides a flavor arg of the same name.
+
+Docker only keeps an `ARG` declared before `FROM` for the `FROM` line itself. To use the name inside the build,
+declare it again **after** `FROM`:
+
+```dockerfile
+ARG PARENT
+FROM ${PARENT}
+ARG PREBAKE_CONTAINER              # after FROM, or $PREBAKE_CONTAINER is empty in the build steps
+COPY packages.apt ./$PREBAKE_CONTAINER.apt
+```
 
 ### Parents: `depends_on` and `PARENT`
 
