@@ -35,7 +35,11 @@ func TestIntegrationDockerPushPull(t *testing.T) {
 		t.Fatalf("pull busybox: %v: %s", err, out)
 	}
 	wref, rref := write+"/it/busybox:t1", read+"/it/busybox:t1"
-	for _, ref := range []string{wref, rref} {
+	// a tag the registry does not have yet: pushing an existing tag with the
+	// same digest is a no-op for newer Docker (it HEADs the manifest and skips
+	// the PUT), which would succeed even through the read-only listener
+	rnew := read + "/it/busybox:t2"
+	for _, ref := range []string{wref, rref, rnew} {
 		if out, err := docker(t, "tag", "busybox:stable", ref); err != nil {
 			t.Fatalf("tag: %v: %s", err, out)
 		}
@@ -45,9 +49,13 @@ func TestIntegrationDockerPushPull(t *testing.T) {
 	if out, err := docker(t, "push", wref); err != nil {
 		t.Fatalf("push via write listener: %v\n%s", err, out)
 	}
-	// the same content through the read-only listener must be refused
-	if out, err := docker(t, "push", rref); err == nil {
+	// the same content under a new tag through the read-only listener must be refused
+	if out, err := docker(t, "push", rnew); err == nil {
 		t.Fatalf("push via read-only listener must fail, got:\n%s", out)
+	}
+	docker(t, "image", "rm", "-f", rnew)
+	if out, err := docker(t, "pull", rnew); err == nil {
+		t.Fatalf("tag pushed via read-only listener must not exist, got:\n%s", out)
 	}
 
 	// pull what was pushed, through the read-only listener, from a clean local state
